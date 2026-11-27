@@ -1,0 +1,20 @@
+[project]
+name = "lunarl"
+version = "0.0.0"
+description = "Lunar Lander RL experiments"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "swig>=4.5.1",
+    "tinygrad",
+]
+
+[project.scripts]
+lunarl = "lunarl:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+tinygrad = { git = "https://github.com/tinygrad/tinygrad.git", branch = "master" }
