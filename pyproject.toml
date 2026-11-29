@@ -5,6 +5,7 @@ description = "Lunar Lander RL experiments"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "gymnasium[box2d]>=1.4.0",
     "swig>=4.5.1",
     "tinygrad",
 ]
