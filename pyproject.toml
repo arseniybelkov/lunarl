@@ -7,7 +7,7 @@ requires-python = ">=3.14"
 dependencies = [
     "gymnasium[box2d]>=1.4.0",
     "swig>=4.5.1",
-    "tinygrad",
+    "torch>=2.15.0",
 ]
 
 [project.scripts]
@@ -17,11 +17,9 @@ lunarl = "lunarl:main"
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
-[tool.uv.sources]
-tinygrad = { git = "https://github.com/tinygrad/tinygrad.git", branch = "master" }
-
 [dependency-groups]
 dev = [
+    "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "ruff>=0.17.6",
 ]

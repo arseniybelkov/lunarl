@@ -1,24 +1,83 @@
+import argparse
+
 import gymnasium as gym
+import matplotlib.pyplot as plt
+import torch
+
+from lunarl.agent import VanillaPolicyGradient
+from lunarl.env import DEVICE
 
 
-def main() -> None:
-    env = gym.make("LunarLander-v3", continuous=False, gravity=-10.0,
-               enable_wind=False, wind_power=15.0, turbulence_power=1.5, render_mode="human")
+def run(
+    render_mode: str | None = None, gravity: float = -10.0,
+    plot_reward: bool = False, epochs: int = 1000, savefig: bool = False
+) -> None:
+    env = gym.make(
+        "LunarLander-v3", continuous=False, gravity=gravity,
+        enable_wind=False, wind_power=15.0, turbulence_power=1.5, render_mode=render_mode
+    )
 
-    observation, info = env.reset()
-    print(f"Starting observation: {observation}")
+    agent = VanillaPolicyGradient()
+    optim = torch.optim.SGD(agent.parameters())
 
-    total_reward = 0
-    episode_over = False
+    average_reward_history: list[float] = []
 
-    while not episode_over:
-        action = env.action_space.sample()
-        observation, reward, terminated, truncated, info = env.step(action)
-        total_reward += reward
-        episode_over = terminated or truncated
+    for epoch in range(epochs):
+        observation, _ = env.reset()
+        done = False
+        
+        reward_history: list[float] = []
+        action_history: list[float] = []
+        total_reward: list[float] = []
+        logits_batch: list[torch.Tensor] = []
 
-    print(f"Episode finished! Total reward: {total_reward}")
-    env.close()
+        optim.zero_grad()
 
-if __name__ == "__main__":
-    main()
+        while not done:
+            logits = agent.forward(torch.from_numpy(observation).to(DEVICE).unsqueeze(0))
+            action = torch.distributions.Categorical(logits=logits).sample().item()
+
+            observation, reward, terminated, truncated, _ = env.step(action)
+
+            done = terminated or truncated            
+            reward_history.append(reward)
+            total_reward += reward
+            action_history.append(action)
+            logits_batch.append(logits)
+        
+        # print(torch.cat(logits_batch).to(DEVICE).log_softmax(dim=1).neg().shape)
+        # print(torch.from_numpy(np.stack(reward_history)).to(DEVICE).shape)
+        reward_history = torch.Tensor(reward_history, device=DEVICE)
+        average_reward_history.append(reward_history.mean().item())
+
+        loss = torch.mean(
+            torch.cat(logits_batch).to(DEVICE).log_softmax(dim=1).neg()
+            *
+           reward_history.unsqueeze(1)
+        )
+        loss.backward()
+        optim.step()
+
+    torch.save(agent.state_dict(), "vpo.pth")
+
+    if plot_reward:
+        plt.plot(average_reward_history, label="reward")
+        # plt.plot(total_reward_history, label="total_reward")
+        plt.legend()
+        if savefig:
+            plt.savefig("reward.png")
+        else:
+            plt.show()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--render-mode", choices=("human", "rgb_array"), default=None, type=str)
+    parser.add_argument("--gravity", "-g", default=-10.0, type=float)
+    parser.add_argument("--plot-reward", action="store_true")
+    parser.add_argument("--epochs", type=int, default=1000)
+    parser.add_argument("--savefig", action="store_true")
+
+    args = parser.parse_args()
+
+    run(**vars(args))
