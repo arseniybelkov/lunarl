@@ -19,7 +19,7 @@ class VanillaPolicyGradient(nn.Module):
     def __init__(self, hidden_dim: int = HIDDEN_DIM):
         super().__init__()
         self.mlp: tuple[Callable, ...] = nn.Sequential(
-            # nn.BatchNorm1d(STATE_DIM),
+            nn.InstanceNorm1d(STATE_DIM),
             nn.Linear(STATE_DIM, hidden_dim, bias=True),
             # nn.BatchNorm1d(hidden_dim),
             nn.LeakyReLU(),
