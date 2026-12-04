@@ -19,16 +19,17 @@ class VanillaPolicyGradient(nn.Module):
     def __init__(self, hidden_dim: int = HIDDEN_DIM):
         super().__init__()
         self.mlp: tuple[Callable, ...] = nn.Sequential(
-            nn.InstanceNorm1d(STATE_DIM),
-            nn.Linear(STATE_DIM, hidden_dim, bias=True),
-            # nn.BatchNorm1d(hidden_dim),
+            nn.BatchNorm1d(STATE_DIM, affine=True),
+            nn.Linear(STATE_DIM, hidden_dim, bias=False),
+            nn.BatchNorm1d(hidden_dim, affine=True),
             nn.LeakyReLU(),
             nn.Linear(hidden_dim, ACTION_DIM),
         )
 
-    def forward(self, state: Tensor) -> Tensor:
-        return self.mlp(state)
+    def forward(self, state: Tensor, action: Tensor) -> Tensor:
+        return torch.distributions.Categorical(logits=self.mlp(state)).log_prob(action)
 
+    @torch.no_grad()
     def sample_action(self, state: np.ndarray) -> ActionType:
-        logits = self.forward(torch.from_numpy(state).to(DEVICE).unsqueeze(0))
+        logits = self.mlp(torch.from_numpy(state).to(DEVICE).unsqueeze(0))
         return torch.distributions.Categorical(logits=logits).sample().item()
