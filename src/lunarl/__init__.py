@@ -4,7 +4,8 @@ from pathlib import Path
 import gymnasium as gym
 import matplotlib.pyplot as plt
 import numpy as np
-import torch
+import tinygrad
+from tinygrad import Tensor
 from tqdm import tqdm
 
 from lunarl.agent import VanillaPolicyGradient
@@ -29,7 +30,7 @@ def train_agent(
     ckpt_tag = f"_{tag}" if tag else ""
 
     agent = VanillaPolicyGradient(HIDDEN_DIM).to(DEVICE)
-    optim = torch.optim.Adam(agent.parameters())
+    optim = tinygrad.optim.Adam(tinygrad.nn.state.get_parameters(agent))
 
     reward_history: list[float] = []
     loss_history: list[float] = []
@@ -63,8 +64,8 @@ def train_agent(
 
         agent.train()
 
-        trajectory = torch.Tensor(trajectory).to(DEVICE)
-        states = torch.Tensor(np.stack(states)).to(DEVICE)
+        trajectory = Tensor(trajectory, device=DEVICE)
+        states = Tensor(np.stack(states), device=DEVICE)
         reward_history.append(total_reward)
 
         logits = agent.forward(states, trajectory)

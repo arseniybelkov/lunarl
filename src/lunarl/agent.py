@@ -1,31 +1,35 @@
 from collections.abc import Callable
 
 import numpy as np
-import torch
-from torch import Tensor, nn
+from tinygrad import Tensor, nn
 
 from lunarl.consts import ACTION_DIM, STATE_DIM
 from lunarl.env import DEVICE, HIDDEN_DIM
 
 
-class VanillaPolicyGradient(nn.Module):
+class VanillaPolicyGradient:
     """
     https://spinningup.openai.com/en/latest/algorithms/vpg.html
     """
     type ActionType = int
+    ACTIONS: tuple[int, ...] = tuple(range(ACTION_DIM))
     
     def __init__(self, hidden_dim: int = HIDDEN_DIM):
-        super().__init__()
-        self.mlp: tuple[Callable, ...] = nn.Sequential(
+        self.mlp: tuple[Callable, ...] = (
             nn.Linear(STATE_DIM, hidden_dim),
-            nn.Tanh(),
+            lambda x: x.tanh(),
             nn.Linear(hidden_dim, ACTION_DIM),
         )
 
     def forward(self, state: Tensor, action: Tensor) -> Tensor:
-        return torch.distributions.Categorical(logits=self.mlp(state)).log_prob(action)
-
-    @torch.no_grad()
+        return state.sequential(self.mlp).log_softmax()
+    
     def sample_action(self, state: np.ndarray) -> ActionType:
-        logits = self.mlp(torch.from_numpy(state).to(DEVICE).unsqueeze(0))
-        return torch.distributions.Categorical(logits=logits).sample().item()
+        probabilities = (
+            Tensor(state, device=DEVICE)
+                .unsqueeze(0)
+                .sequential(self.mlp)
+                .softmax()
+                .numpy()
+        )
+        return np.random.choice(self.ACTIONS, p=probabilities)
