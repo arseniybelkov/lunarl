@@ -21,7 +21,7 @@ DIM=32 uv run --locked play --ckpt ./.artifacts/vpo.pth --render-mode human
 Or use any other `DIM` and `ckpt`. One can also set a custom device e.g. `DEVICE=cuda`.
 
 ## Some math has never harmed anyone
-I keep some math notes about some implementations in [theory.pdf](./theory.pdf). 
+I keep some math notes about some implementations in [theory.pdf](./theory/theory.pdf). 
 
 
 ## References

@@ -5,11 +5,12 @@ import gymnasium as gym
 import matplotlib.pyplot as plt
 import numpy as np
 import tinygrad
-from tinygrad import Tensor
+from tinygrad import Context, Tensor, TinyJit
+from tinygrad.nn.state import get_state_dict, load_state_dict, safe_load, safe_save
 from tqdm import tqdm
 
 from lunarl.agent import VanillaPolicyGradient
-from lunarl.env import ARTIFACTS, DEVICE, HIDDEN_DIM
+from lunarl.env import ARTIFACTS, HIDDEN_DIM
 from lunarl.utils import fix_seed
 
 
@@ -29,12 +30,11 @@ def train_agent(
 
     ckpt_tag = f"_{tag}" if tag else ""
 
-    agent = VanillaPolicyGradient(HIDDEN_DIM).to(DEVICE)
-    optim = tinygrad.optim.Adam(tinygrad.nn.state.get_parameters(agent))
+    agent = VanillaPolicyGradient(HIDDEN_DIM)
+    optim = tinygrad.nn.optim.Adam(tinygrad.nn.state.get_parameters(agent))
 
     reward_history: list[float] = []
     loss_history: list[float] = []
-    trajectory_history: list[int] = []
 
     n_epochs = epochs
     plot_step = max(n_epochs // 10, 10)
@@ -48,7 +48,6 @@ def train_agent(
         trajectory: list[int] = []
         states: list[np.ndarray] = []
 
-        agent.eval()
         optim.zero_grad()
 
         while not done:
@@ -60,22 +59,13 @@ def train_agent(
             trajectory.append(action)
             done = terminated or truncated            
 
-        trajectory_history.extend(trajectory)
-
-        agent.train()
-
-        trajectory = Tensor(trajectory, device=DEVICE)
-        states = Tensor(np.stack(states), device=DEVICE)
+        trajectory = Tensor(trajectory)
+        states = Tensor(np.stack(states))
         reward_history.append(total_reward)
 
-        logits = agent.forward(states, trajectory)
-
-        loss = logits.mul(total_reward).mean().neg()
-
-        loss.backward()
-        optim.step()
+        with Context(TRAINING=1):
+            loss = train_step(agent, states, trajectory, total_reward, optim)
         loss_history.append(loss.item())
-        # print(f"{epoch=} loss={loss_history[-1]}")
 
         if plot_reward and epoch % plot_step == 0:
             plot_results(
@@ -83,16 +73,22 @@ def train_agent(
                 ARTIFACTS.joinpath("reward" + ckpt_tag).with_suffix(".png")
             )
 
-
-
     if plot_reward:
         plot_results(
             loss_history, reward_history, n_epochs, savefig,
             ARTIFACTS.joinpath("reward" + ckpt_tag).with_suffix(".png")
         )
 
-    ckpt_path = ARTIFACTS.joinpath("vpo" + ckpt_tag).with_suffix(".pth")
-    torch.save(agent.state_dict(), ckpt_path)
+    ckpt_path = ARTIFACTS.joinpath("vpo" + ckpt_tag).with_suffix(".safetensors")
+    safe_save(get_state_dict(agent), ckpt_path)
+
+
+# @TinyJit
+def train_step(agent: VanillaPolicyGradient, states: Tensor, trajectory: Tensor, total_reward: float, optim):
+    logits = agent.forward(states, trajectory)
+    loss = logits.mul(total_reward).mean().neg().backward().realize()
+    optim.step()
+    return loss
 
 
 def plot_results(loss_history: list, average_reward_history: list, n_epochs: int, savefig: bool, path: Path):
@@ -110,8 +106,7 @@ def plot_results(loss_history: list, average_reward_history: list, n_epochs: int
 
 def run_agent(render_mode: str, ckpt: Path, gravity: float, enable_wind: bool, wind_power: float):
     agent = VanillaPolicyGradient(HIDDEN_DIM)
-    agent.load_state_dict(torch.load(ckpt, map_location=DEVICE))
-    agent.eval()
+    load_state_dict(agent, safe_load(ckpt))
 
     env = gym.make(
         "LunarLander-v3", continuous=False, gravity=gravity,
