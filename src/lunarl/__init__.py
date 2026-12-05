@@ -63,7 +63,7 @@ def train_agent(
 
         agent.train()
 
-        trajectory = torch.Tensor(trajectory).to(DEVICE)
+        trajectory = torch.Tensor(trajectory).to(DEVICE).to(torch.int32)
         states = torch.Tensor(np.stack(states)).to(DEVICE)
         reward_history.append(total_reward)
 
@@ -74,7 +74,6 @@ def train_agent(
         loss.backward()
         optim.step()
         loss_history.append(loss.item())
-        # print(f"{epoch=} loss={loss_history[-1]}")
 
         if plot_reward and epoch % plot_step == 0:
             plot_results(
