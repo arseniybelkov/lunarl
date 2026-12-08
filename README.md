@@ -2,6 +2,13 @@
 Lunar Lander RL experiments.  
 This repo contains (or will contain at some point) a number of RL methods for solving Lunar Lander problem.
 
+# TODO
+- [ ] Random spawn point for the lander.  
+- [ ] Train in wind  
+- [ ] Use RGB images of an environment instead of gym state.  
+- [ ] Move from pytorch to tynigrad (WIP in `tinygrad` branch) (???)
+
+
 ## Train a model
 ```bash
 DIM=32 uv run --locked train --epochs 8192 --plot-reward --progress --tag myagent
